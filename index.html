@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Birdscale - Mining Detection Dashboard</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .navbar {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 20px rgba(0, 0, 0, 0.1);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #667eea;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .nav-menu {
+            display: flex;
+            list-style: none;
+            gap: 2rem;
+        }
+
+        .nav-item {
+            position: relative;
+        }
+
+        .nav-link {
+            text-decoration: none;
+            color: #333;
+            font-weight: 500;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .nav-link:hover, .nav-link.active {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            transform: translateY(-2px);
+        }
+
+        .alert-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            background: rgba(255, 75, 75, 0.1);
+            border: 1px solid rgba(255, 75, 75, 0.3);
+        }
+
+        .alert-indicator.active {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(255, 75, 75, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(255, 75, 75, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 75, 75, 0); }
+        }
+
+        .main-container {
+            padding: 2rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .page {
+            display: none;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        /* Home Page Styles */
+        .home-grid {
+            display: grid;
+            grid-template-columns: 400px 1fr;
+            gap: 2rem;
+            height: calc(100vh - 120px);
+        }
+
+        .upload-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            height: fit-content;
+        }
+
+        .upload-section {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            padding: 2rem;
+            border-radius: 15px;
+            margin-bottom: 2rem;
+            color: white;
+        }
+
+        .upload-section h2 {
+            margin-bottom: 1.5rem;
+            font-size: 1.3rem;
+        }
+
+        .file-upload {
+            margin-bottom: 1.5rem;
+        }
+
+        .file-upload label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-size: 1rem;
+            font-weight: 500;
+        }
+
+        .file-input {
+            width: 100%;
+            padding: 0.75rem;
+            border: 2px dashed rgba(255, 255, 255, 0.5);
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .file-input:hover {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: rgba(255, 255, 255, 0.7);
+        }
+
+        .analyze-btn {
+            width: 100%;
+            padding: 1rem;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .analyze-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .analyze-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .download-section {
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            padding: 1.5rem;
+            border-radius: 15px;
+            margin-bottom: 1.5rem;
+            color: #333;
+        }
+
+        .download-section h3 {
+            margin-bottom: 1rem;
+            color: #555;
+        }
+
+        .download-options {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .download-btn {
+            padding: 0.75rem 1rem;
+            background: rgba(255, 255, 255, 0.8);
+            border: 1px solid rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+            font-weight: 500;
+        }
+
+        .download-btn:hover {
+            background: white;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .stats-section {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        .stats-section h3 {
+            margin-bottom: 1rem;
+            color: #333;
+            font-size: 1.1rem;
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .stat-item:last-child {
+            border-bottom: none;
+        }
+
+        .stat-value {
+            font-weight: bold;
+            color: #667eea;
+            font-size: 1.1rem;
+        }
+
+        .results-area {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .results-title {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .severity-badge {
+            padding: 0.5rem 1rem;
+            border-radius: 25px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .severity-badge.high {
+            background: rgba(255, 71, 87, 0.15);
+            color: #ff4757;
+            border: 2px solid rgba(255, 71, 87, 0.3);
+        }
+
+        .severity-badge.moderate {
+            background: rgba(255, 165, 2, 0.15);
+            color: #ffa502;
+            border: 2px solid rgba(255, 165, 2, 0.3);
+        }
+
+        .severity-badge.low {
+            background: rgba(46, 213, 115, 0.15);
+            color: #2ed573;
+            border: 2px solid rgba(46, 213, 115, 0.3);
+        }
+
+        .results-content {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .detection-summary {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .summary-card {
+            text-align: center;
+            padding: 1.5rem;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border-radius: 15px;
+            box-shadow: 0 4px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .summary-value {
+            font-size: 2rem;
+            font-weight: bold;
+            margin-bottom: 0.5rem;
+        }
+
+        .summary-label {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .result-images {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .image-container {
+            text-align: center;
+        }
+
+        .image-container h4 {
+            margin-bottom: 1rem;
+            color: #555;
+            font-size: 1.1rem;
+        }
+
+        .result-image {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 10px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .result-image:hover {
+            transform: scale(1.05);
+        }
+
+        .analysis-details {
+            background: #f8f9fa;
+            padding: 1.5rem;
+            border-radius: 10px;
+            margin-top: 1rem;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 4rem 2rem;
+            color: #666;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 2rem;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: #666;
+        }
+
+        .empty-state i {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            opacity: 0.3;
+        }
+
+        /* Map Page Styles */
+        .map-container {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            height: calc(100vh - 140px);
+        }
+
+        .map-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .map-title {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .legend {
+            display: flex;
+            gap: 20px;
+            font-size: 0.9rem;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 0.5rem 1rem;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .legend-color.high { background: #ff4757; }
+        .legend-color.moderate { background: #ffa502; }
+        .legend-color.low { background: #2ed573; }
+
+        #map {
+            height: calc(100% - 120px);
+            border-radius: 15px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        .notification {
+            position: fixed;
+            top: 100px;
+            right: 20px;
+            padding: 1rem 1.5rem;
+            border-radius: 10px;
+            color: white;
+            font-weight: 600;
+            z-index: 1000;
+            transform: translateX(400px);
+            transition: transform 0.3s ease;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        .notification.show {
+            transform: translateX(0);
+        }
+
+        .notification.success {
+            background: linear-gradient(135deg, #2ed573, #27ae60);
+        }
+
+        .notification.error {
+            background: linear-gradient(135deg, #ff4757, #e74c3c);
+        }
+
+        .notification.warning {
+            background: linear-gradient(135deg, #ffa502, #f39c12);
+        }
+
+        @media (max-width: 1200px) {
+            .home-grid {
+                grid-template-columns: 350px 1fr;
+            }
+        }
+
+        @media (max-width: 968px) {
+            .home-grid {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 1fr;
+            }
+            
+            .detection-summary {
+                grid-template-columns: repeat(3, 1fr);
+            }
+            
+            .result-images {
+                grid-template-columns: 1fr;
+            }
+            
+            .nav-menu {
+                gap: 1rem;
+            }
+            
+            .nav-link {
+                padding: 0.5rem;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .main-container {
+                padding: 1rem;
+            }
+            
+            .navbar {
+                padding: 1rem;
+                flex-direction: column;
+                gap: 1rem;
+            }
+            
+            .nav-menu {
+                width: 100%;
+                justify-content: center;
+            }
+            
+            .detection-summary {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="logo">
+            <i class="fas fa-satellite-dish"></i>
+            Birdscale Mining Detection
+        </div>
+        
+        <ul class="nav-menu">
+            <li class="nav-item">
+                <a href="#" class="nav-link active" data-page="home">
+                    <i class="fas fa-home"></i>
+                    Detection
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="#" class="nav-link" data-page="map">
+                    <i class="fas fa-map-marked-alt"></i>
+                    Map View
+                </a>
+            </li>
+        </ul>
+        
+        <div class="alert-indicator" id="alertIndicator">
+            <i class="fas fa-exclamation-triangle"></i>
+            <span id="alertText">System Active</span>
+        </div>
+    </nav>
+
+    <div class="main-container">
+        <!-- Home Page - Detection Interface -->
+        <div id="home" class="page active">
+            <div class="home-grid">
+                <!-- Left Panel - Upload and Controls -->
+                <div class="upload-panel">
+                    <!-- Upload Section -->
+                    <div class="upload-section">
+                        <h2><i class="fas fa-upload"></i> Analyze Images</h2>
+                        <form id="uploadForm">
+                            <div class="file-upload">
+                                <label for="beforeImage">Before Image:</label>
+                                <input type="file" id="beforeImage" class="file-input" accept="image/*" required>
+                            </div>
+                            <div class="file-upload">
+                                <label for="afterImage">After Image:</label>
+                                <input type="file" id="afterImage" class="file-input" accept="image/*" required>
+                            </div>
+                            <button type="submit" class="analyze-btn" id="analyzeBtn">
+                                <i class="fas fa-search"></i>
+                                Analyze Images
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Download Reports Section -->
+                    <div class="download-section">
+                        <h3><i class="fas fa-download"></i> Download Reports</h3>
+                        <div class="download-options">
+                            <button class="download-btn" onclick="downloadReport('week')">
+                                <i class="fas fa-file-pdf"></i> Last Week Report
+                            </button>
+                            <button class="download-btn" onclick="downloadReport('month')">
+                                <i class="fas fa-file-pdf"></i> Last Month Report
+                            </button>
+                            <button class="download-btn" onclick="downloadReport('all')">
+                                <i class="fas fa-archive"></i> All History
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Statistics Section -->
+                    <div class="stats-section">
+                        <h3><i class="fas fa-chart-bar"></i> Statistics</h3>
+                        <div class="stat-item">
+                            <span>Total Detections:</span>
+                            <span class="stat-value" id="totalDetections">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span>High Risk Sites:</span>
+                            <span class="stat-value" id="highRiskSites">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span>Changes Detected:</span>
+                            <span class="stat-value" id="changesDetected">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span>Avg. Coverage:</span>
+                            <span class="stat-value" id="avgCoverage">0%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Panel - Results Area -->
+                <div class="results-area">
+                    <!-- Loading State -->
+                    <div class="loading" id="loading">
+                        <div class="spinner"></div>
+                        <h3>Analyzing Images...</h3>
+                        <p>Processing with advanced AI models</p>
+                    </div>
+                    
+                    <!-- Empty State -->
+                    <div class="empty-state" id="emptyState">
+                        <i class="fas fa-images"></i>
+                        <h3>Ready for Analysis</h3>
+                        <p>Upload before and after images to detect mining activities</p>
+                    </div>
+                    
+                    <!-- Results Display -->
+                    <div id="results" style="display: none;">
+                        <div class="results-header">
+                            <h2 class="results-title">Detection Results</h2>
+                            <span class="severity-badge" id="severityBadge">No Analysis</span>
+                        </div>
+                        
+                        <div class="results-content">
+                            <!-- Summary Cards -->
+                            <div class="detection-summary">
+                                <div class="summary-card">
+                                    <div class="summary-value" id="miningPercentage">0%</div>
+                                    <div class="summary-label">Mining Coverage</div>
+                                </div>
+                                <div class="summary-card">
+                                    <div class="summary-value" id="detectionCount">0</div>
+                                    <div class="summary-label">Detections Found</div>
+                                </div>
+                                <div class="summary-card">
+                                    <div class="summary-value" id="confidenceScore">0%</div>
+                                    <div class="summary-label">Confidence</div>
+                                </div>
+                            </div>
+                            
+                            <!-- Result Images -->
+                            <div class="result-images">
+                                <div class="image-container">
+                                    <h4>Before Image</h4>
+                                    <img id="beforeResultImage" class="result-image" alt="Before analysis">
+                                </div>
+                                <div class="image-container">
+                                    <h4>After Image with Detections</h4>
+                                    <img id="afterResultImage" class="result-image" alt="After analysis with detections">
+                                </div>
+                            </div>
+                            
+                            <!-- Analysis Details -->
+                            <div class="analysis-details">
+                                <h4 style="margin-bottom: 1rem; color: #333;">
+                                    <i class="fas fa-microscope"></i> Analysis Details
+                                </h4>
+                                <div class="detail-row">
+                                    <span>Detection Method:</span>
+                                    <span id="detectionMethod">-</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span>Processing Time:</span>
+                                    <span id="processingTime">-</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span>Change Detected:</span>
+                                    <span id="changeDetected">-</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span>Alert Sent:</span>
+                                    <span id="alertSent">-</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span>Analysis ID:</span>
+                                    <span id="analysisId">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Map Page -->
+        <div id="map-page" class="page">
+            <div class="map-container">
+                <div class="map-header">
+                    <h2 class="map-title">
+                        <i class="fas fa-globe-asia"></i>
+                        Mining Activity Locations
+                    </h2>
+                    <div class="legend">
+                        <div class="legend-item">
+                            <div class="legend-color high"></div>
+                            <span>High Risk</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color moderate"></div>
+                            <span>Moderate Risk</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color low"></div>
+                            <span>Low Risk</span>
+                        </div>
+                    </div>
+                </div>
+                <div id="map"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification -->
+    <div id="notification" class="notification"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script>
+        class MiningDetectionDashboard {
+            constructor() {
+                this.apiUrl = 'http://localhost:5000/api';
+                this.map = null;
+                this.markers = [];
+                this.currentPage = 'home';
+                this.analysisHistory = [];
+                this.init();
+            }
+
+            async init() {
+                this.setupNavigation();
+                this.setupEventListeners();
+                await this.loadInitialData();
+                this.startPeriodicUpdates();
+            }
+
+            setupNavigation() {
+                const navLinks = document.querySelectorAll('.nav-link');
+                const pages = document.querySelectorAll('.page');
+
+                navLinks.forEach(link => {
+                    link.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        const targetPage = link.dataset.page;
+
+                        // Update active nav link
+                        navLinks.forEach(l => l.classList.remove('active'));
+                        link.classList.add('active');
+
+                        // Show target page
+                        pages.forEach(page => page.classList.remove('active'));
+                        
+                        if (targetPage === 'map') {
+                            document.getElementById('map-page').classList.add('active');
+                            this.initializeMap();
+                        } else {
+                            document.getElementById('home').classList.add('active');
+                        }
+
+                        this.currentPage = targetPage;
+                    });
+                });
+            }
+
+            initializeMap() {
+                if (this.map) return; // Map already initialized
+
+                this.map = L.map('map').setView([20.5937, 78.9629], 5); // India center
+
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(this.map);
+
+                // Custom marker icons
+                this.icons = {
+                    high: L.divIcon({
+                        className: 'custom-marker',
+                        html: '<div style="background: #ff4757; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3);"></div>',
+                        iconSize: [26, 26],
+                        iconAnchor: [13, 13]
+                    }),
+                    moderate: L.divIcon({
+                        className: 'custom-marker',
+                        html: '<div style="background: #ffa502; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3);"></div>',
+                        iconSize: [26, 26],
+                        iconAnchor: [13, 13]
+                    }),
+                    low: L.divIcon({
+                        className: 'custom-marker',
+                        html: '<div style="background: #2ed573; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3);"></div>',
+                        iconSize: [26, 26],
+                        iconAnchor: [13, 13]
+                    })
+                };
+
+                this.loadMapLocations();
+            }
+
+            async loadMapLocations() {
+                if (!this.map) return;
+
+                try {
+                    const response = await fetch(`${this.apiUrl}/locations`);
+                    const locations = await response.json();
+                    
+                    this.clearMarkers();
+                    
+                    locations.forEach(location => {
+                        const marker = L.marker([location.latitude, location.longitude], {
+                            icon: this.icons[location.severity]
+                        }).addTo(this.map);
+                        
+                        marker.bindPopup(`
+                            <div style="min-width: 200px;">
+                                <h4>${location.name}</h4>
+                                <p><strong>Risk Level:</strong> ${location.severity.toUpperCase()}</p>
+                                <p><strong>Coordinates:</strong> ${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}</p>
+                                <p><strong>Last Update:</strong> ${new Date(location.last_update).toLocaleDateString()}</p>
+                            </div>
+                        `);
+                        
+                        this.markers.push(marker);
+                    });
+                } catch (error) {
+                    console.error('Failed to load map locations:', error);
+                }
+            }
+
+            setupEventListeners() {
+                document.getElementById('uploadForm').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    this.analyzeImages();
+                });
+
+                // File input change events for preview
+                document.getElementById('beforeImage').addEventListener('change', (e) => {
+                    this.previewImage(e.target, 'before');
+                });
+
+                document.getElementById('afterImage').addEventListener('change', (e) => {
+                    this.previewImage(e.target, 'after');
+                });
+            }
+
+            previewImage(input, type) {
+                if (input.files && input.files[0]) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        // You can add image preview functionality here if needed
+                        console.log(`${type} image loaded:`, input.files[0].name);
+                    }
+                    reader.readAsDataURL(input.files[0]);
+                }
+            }
+
+            async loadInitialData() {
+                await Promise.all([
+                    this.loadStatistics(),
+                    this.loadAnalysisHistory()
+                ]);
+            }
+
+            async loadStatistics() {
+                try {
+                    const response = await fetch(`${this.apiUrl}/statistics`);
+                    const stats = await response.json();
+                    
+                    document.getElementById('totalDetections').textContent = stats.total_detections;
+                    document.getElementById('highRiskSites').textContent = stats.high_risk_locations;
+                    document.getElementById('changesDetected').textContent = stats.changes_detected;
+                    document.getElementById('avgCoverage').textContent = `${stats.average_mining_coverage}%`;
+                } catch (error) {
+                    console.error('Failed to load statistics:', error);
+                }
+            }
+
+            async loadAnalysisHistory() {
+                try {
+                    const response = await fetch(`${this.apiUrl}/detections`);
+                    const detections = await response.json();
+                    this.analysisHistory = detections;
+                } catch (error) {
+                    console.error('Failed to load analysis history:', error);
+                }
+            }
+
+            async analyzeImages() {
+                const form = document.getElementById('uploadForm');
+                const formData = new FormData();
+                
+                const beforeImage = document.getElementById('beforeImage').files[0];
+                const afterImage = document.getElementById('afterImage').files[0];
+                
+                if (!beforeImage || !afterImage) {
+                    this.showNotification('Please select both before and after images', 'error');
+                    return;
+                }
+                
+                // Use default coordinates since we removed location inputs
+                formData.append('before_image', beforeImage);
+                formData.append('after_image', afterImage);
+                formData.append('location_name', `Analysis_${Date.now()}`);
+                formData.append('latitude', '20.5937'); // Default to India center
+                formData.append('longitude', '78.9629');
+                
+                this.showLoading(true);
+                const analyzeBtn = document.getElementById('analyzeBtn');
+                analyzeBtn.disabled = true;
+                
+                const startTime = Date.now();
+                
+                try {
+                    const response = await fetch(`${this.apiUrl}/upload`, {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.error) {
+                        throw new Error(result.error);
+                    }
+                    
+                    const processingTime = ((Date.now() - startTime) / 1000).toFixed(2);
+                    this.displayResults(result, processingTime);
+                    this.showNotification('Analysis completed successfully!', 'success');
+                    
+                    if (result.alert_sent) {
+                        this.showAlert('High risk mining activity detected! Alert sent.');
+                    }
+                    
+                    // Add to history
+                    this.analysisHistory.unshift(result);
+                    
+                    // Refresh data
+                    await this.loadInitialData();
+                    
+                } catch (error) {
+                    console.error('Analysis failed:', error);
+                    this.showNotification(`Analysis failed: ${error.message}`, 'error');
+                } finally {
+                    this.showLoading(false);
+                    analyzeBtn.disabled = false;
+                }
+            }
+
+            displayResults(result, processingTime) {
+                // Hide empty state and show results
+                document.getElementById('emptyState').style.display = 'none';
+                document.getElementById('results').style.display = 'block';
+                
+                // Update severity badge
+                const severityBadge = document.getElementById('severityBadge');
+                severityBadge.textContent = result.severity_after.toUpperCase();
+                severityBadge.className = `severity-badge ${result.severity_after}`;
+                
+                // Update summary cards
+                document.getElementById('miningPercentage').textContent = `${result.mining_percent_after}%`;
+                document.getElementById('detectionCount').textContent = result.total_detections;
+                
+                // Calculate and display confidence
+                const confidence = result.combined_confidence || result.ml_confidence || result.confidence || 0.75;
+                document.getElementById('confidenceScore').textContent = `${Math.round(confidence * 100)}%`;
+                
+                // Display result images
+                document.getElementById('afterResultImage').src = `data:image/jpeg;base64,${result.result_image_b64}`;
+                
+                // For before image, we'll use the comparison if available, otherwise create a placeholder
+                if (result.comparison_image_b64) {
+                    // Extract before image from comparison or use the after image as reference
+                    document.getElementById('beforeResultImage').src = `data:image/jpeg;base64,${result.result_image_b64}`;
+                }
+                
+                // Update analysis details
+                document.getElementById('detectionMethod').textContent = result.method || 'traditional_cv';
+                document.getElementById('processingTime').textContent = `${processingTime}s`;
+                document.getElementById('changeDetected').textContent = result.change_detected ? 'Yes' : 'No';
+                document.getElementById('alertSent').textContent = result.alert_sent ? 'Yes' : 'No';
+                document.getElementById('analysisId').textContent = result.analysis_id || 'N/A';
+            }
+
+            showLoading(show) {
+                const loading = document.getElementById('loading');
+                const results = document.getElementById('results');
+                const emptyState = document.getElementById('emptyState');
+                
+                if (show) {
+                    loading.classList.add('show');
+                    results.style.display = 'none';
+                    emptyState.style.display = 'none';
+                } else {
+                    loading.classList.remove('show');
+                }
+            }
+
+            showNotification(message, type) {
+                const notification = document.getElementById('notification');
+                notification.textContent = message;
+                notification.className = `notification ${type} show`;
+                
+                setTimeout(() => {
+                    notification.classList.remove('show');
+                }, 4000);
+            }
+
+            showAlert(message) {
+                const alertIndicator = document.getElementById('alertIndicator');
+                const alertText = document.getElementById('alertText');
+                
+                alertText.textContent = message;
+                alertIndicator.classList.add('active');
+                
+                setTimeout(() => {
+                    alertIndicator.classList.remove('active');
+                    alertText.textContent = 'System Active';
+                }, 10000);
+            }
+
+            clearMarkers() {
+                if (this.markers) {
+                    this.markers.forEach(marker => {
+                        if (this.map) {
+                            this.map.removeLayer(marker);
+                        }
+                    });
+                    this.markers = [];
+                }
+            }
+
+            startPeriodicUpdates() {
+                // Update statistics every 30 seconds
+                setInterval(async () => {
+                    await this.loadStatistics();
+                }, 30000);
+                
+                // Update locations every 2 minutes (only if map is initialized)
+                setInterval(async () => {
+                    if (this.map) {
+                        await this.loadMapLocations();
+                    }
+                }, 120000);
+            }
+        }
+
+        // Download Report Functions
+        async function downloadReport(period) {
+            const dashboard = window.miningDashboard;
+            
+            try {
+                // Get detections based on period
+                const response = await fetch(`${dashboard.apiUrl}/detections`);
+                let detections = await response.json();
+                
+                // Filter by period
+                const now = new Date();
+                const cutoffDate = new Date();
+                
+                switch(period) {
+                    case 'week':
+                        cutoffDate.setDate(now.getDate() - 7);
+                        break;
+                    case 'month':
+                        cutoffDate.setMonth(now.getMonth() - 1);
+                        break;
+                    case 'all':
+                        cutoffDate.setFullYear(2000); // Get all records
+                        break;
+                }
+                
+                detections = detections.filter(d => new Date(d.timestamp) >= cutoffDate);
+                
+                if (detections.length === 0) {
+                    dashboard.showNotification(`No detections found for ${period}`, 'warning');
+                    return;
+                }
+                
+                // Generate PDF report
+                await generatePDFReport(detections, period);
+                dashboard.showNotification(`${period} report downloaded successfully!`, 'success');
+                
+            } catch (error) {
+                console.error('Failed to download report:', error);
+                dashboard.showNotification('Failed to generate report', 'error');
+            }
+        }
+
+        async function generatePDFReport(detections, period) {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            
+            // Title
+            doc.setFontSize(20);
+            doc.setTextColor(102, 126, 234);
+            doc.text('Birdscale Mining Detection Report', 20, 30);
+            
+            // Period info
+            doc.setFontSize(14);
+            doc.setTextColor(0, 0, 0);
+            const periodText = period === 'all' ? 'All Time' : `Last ${period.charAt(0).toUpperCase() + period.slice(1)}`;
+            doc.text(`Period: ${periodText}`, 20, 45);
+            doc.text(`Generated: ${new Date().toLocaleDateString()}`, 20, 55);
+            doc.text(`Total Detections: ${detections.length}`, 20, 65);
+            
+            // Statistics
+            const highRisk = detections.filter(d => d.severity === 'high').length;
+            const moderateRisk = detections.filter(d => d.severity === 'moderate').length;
+            const lowRisk = detections.filter(d => d.severity === 'low').length;
+            
+            doc.text('Risk Level Summary:', 20, 85);
+            doc.setTextColor(255, 71, 87);
+            doc.text(`High Risk: ${highRisk}`, 30, 95);
+            doc.setTextColor(255, 165, 2);
+            doc.text(`Moderate Risk: ${moderateRisk}`, 30, 105);
+            doc.setTextColor(46, 213, 115);
+            doc.text(`Low Risk: ${lowRisk}`, 30, 115);
+            
+            // Recent detections table
+            doc.setTextColor(0, 0, 0);
+            doc.setFontSize(12);
+            doc.text('Recent Detections:', 20, 135);
+            
+            let yPos = 150;
+            const pageHeight = 280;
+            
+            detections.slice(0, 20).forEach((detection, index) => {
+                if (yPos > pageHeight) {
+                    doc.addPage();
+                    yPos = 30;
+                }
+                
+                const date = new Date(detection.timestamp).toLocaleDateString();
+                const severityColor = detection.severity === 'high' ? [255, 71, 87] : 
+                                    detection.severity === 'moderate' ? [255, 165, 2] : [46, 213, 115];
+                
+                doc.text(`${index + 1}. ${detection.location_name}`, 20, yPos);
+                doc.setTextColor(...severityColor);
+                doc.text(`[${detection.severity.toUpperCase()}]`, 120, yPos);
+                doc.setTextColor(0, 0, 0);
+                doc.text(`${detection.mining_percent_after}% - ${date}`, 20, yPos + 8);
+                
+                yPos += 20;
+            });
+            
+            // Footer
+            const totalPages = doc.internal.getNumberOfPages();
+            for (let i = 1; i <= totalPages; i++) {
+                doc.setPage(i);
+                doc.setFontSize(10);
+                doc.setTextColor(128, 128, 128);
+                doc.text(`Page ${i} of ${totalPages}`, 160, 290);
+                doc.text('Generated by Birdscale Mining Detection System', 20, 290);
+            }
+            
+            // Save the PDF
+            const filename = `mining-report-${period}-${new Date().toISOString().split('T')[0]}.pdf`;
+            doc.save(filename);
+        }
+
+        // Initialize dashboard when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            window.miningDashboard = new MiningDetectionDashboard();
+        });
+    </script>
+</body>
+</html>
